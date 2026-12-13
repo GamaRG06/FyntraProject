@@ -1,7 +1,6 @@
 import { Component, input, computed } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
-import { Expense } from '../../models/expense';
-
+import { Category, Expense } from '../../models/expense';
 @Component({
   selector: 'app-category-breakdown',
   standalone: true,
@@ -10,24 +9,36 @@ import { Expense } from '../../models/expense';
   styleUrl: './category-breakdown.css',
 })
 export class CategoryBreakdown {
-  readonly categories = input.required<string[]>();
+  readonly categories = input.required<Category[]>();
   readonly expenses = input.required<Expense[]>();
-  readonly total = computed(() => this.expenses().reduce((sum, e) => sum + e.amount, 0));
-  categoryTotal(category: string) {
-    return this.expenses()
-      .filter((e) => e.category === category)
-      .reduce((sum, e) => sum + e.amount, 0);
-  }
+  readonly groups = computed(() => {
+    const groups = new Map<string, { id: string; name: string; color: string; cents: number }>();
+    for (const expense of this.expenses()) {
+      if (expense.status === 'cancelled') continue;
+      const selected = this.categories().find((c) => c.id === expense.categoryId);
+      const category = this.categories().find((c) => c.id === selected?.parentId) ?? selected;
+      const id = category?.id ?? 'uncategorized';
+      const group = groups.get(id) ?? {
+        id,
+        name: category?.name ?? 'Sin categoría',
+        color: category?.color ?? '#b6c2aa',
+        cents: 0,
+      };
+      group.cents += expense.plannedAmountCents;
+      groups.set(id, group);
+    }
+    return [...groups.values()];
+  });
+  readonly total = computed(() => this.groups().reduce((sum, g) => sum + g.cents, 0) / 100);
   readonly gradient = computed(() => {
     let end = 0;
-    const colors = ['#477967', '#a0b89b', '#d7bd8c', '#a7b8cf', '#cdb9d6'];
     return (
       'conic-gradient(' +
-      this.categories()
-        .map((category, i) => {
+      this.groups()
+        .map((g) => {
           const start = end;
-          end += this.total() ? (this.categoryTotal(category) / this.total()) * 100 : 0;
-          return colors[i % colors.length] + ' ' + start + '% ' + end + '%';
+          end += this.total() ? (g.cents / (this.total() * 100)) * 100 : 0;
+          return g.color + ' ' + start + '% ' + end + '%';
         })
         .join(',') +
       ')'

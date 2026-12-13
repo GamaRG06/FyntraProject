@@ -1,0 +1,59 @@
+<div class="backdrop" (click)="!busy() && close.emit()">
+  <section
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="resolution-title"
+    (click)="$event.stopPropagation()"
+    (keydown.escape)="!busy() && close.emit()"
+  >
+    <div class="modal-heading">
+      <h2 id="resolution-title">
+        {{ action() === 'completed' ? 'Registrar pago' : 'Cancelar gasto' }}
+      </h2>
+      <button aria-label="Cerrar" [disabled]="busy()" (click)="close.emit()">×</button>
+    </div>
+    <p>{{ expense().title }}</p>
+    <p class="form-note">
+      Previsto:
+      {{ expense().plannedAmountCents / 100 | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}
+    </p>
+    <form #form="ngForm" (ngSubmit)="form.valid && save()">
+      <fieldset [disabled]="busy()">
+        @if (action() === 'completed') {
+          <label
+            >Monto real (MXN)<input
+              name="amount"
+              type="number"
+              [(ngModel)]="amount"
+              required
+              min="0.01"
+              max="999999999.99"
+              step="0.01"
+          /></label>
+        }
+        <label
+          >{{ action() === 'completed' ? 'Fecha y hora del pago' : 'Fecha y hora de cancelación'
+          }}<input name="occurredAt" type="datetime-local" [(ngModel)]="occurredAt" required
+        /></label>
+        @if (action() === 'cancelled') {
+          <label
+            >Motivo (opcional)<textarea
+              name="reason"
+              [(ngModel)]="reason"
+              maxlength="1000"
+              rows="3"
+            ></textarea>
+          </label>
+          <p class="form-note">El importe previsto se mostrará como ahorro por cancelaciones.</p>
+        }
+        @if (validation || error()) {
+          <p class="form-error" role="alert">{{ validation || error() }}</p>
+        }
+        <button class="primary" type="submit" [disabled]="form.invalid || busy()">
+          {{ busy() ? 'Guardando…' : 'Confirmar' }}
+        </button>
+      </fieldset>
+    </form>
+  </section>
+</div>

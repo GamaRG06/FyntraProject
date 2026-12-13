@@ -1,0 +1,238 @@
+<main class="auth-shell">
+  <div class="auth-layout">
+    <section class="intro" aria-label="Bienvenido a Fyntra">
+      <a href="./" class="brand"
+        ><span class="brand-mark" aria-hidden="true">f</span>fyntra<span class="brand-dot"
+          >.</span
+        ></a
+      >
+      <div class="intro-copy">
+        <p class="eyebrow">TU DINERO, CON INTENCIÓN</p>
+        <h2>Un poco de orden.<br />Más tranquilidad.</h2>
+        <p>
+          Haz espacio para lo que viene. Organiza tus gastos y acompaña tus planes, un paso a la
+          vez.
+        </p>
+        <div class="intro-points">
+          <div>
+            <span aria-hidden="true">▦</span>
+            <p>
+              <strong>Anticipa tus próximos gastos</strong
+              ><small>Una vista clara de lo que tienes en mente.</small>
+            </p>
+          </div>
+          <div>
+            <span aria-hidden="true">✓</span>
+            <p>
+              <strong>Cada pago, en su lugar</strong
+              ><small>Distingue lo previsto de lo que ya realizaste.</small>
+            </p>
+          </div>
+        </div>
+      </div>
+      <p class="intro-footer">
+        Menos incertidumbre, más control. <span aria-hidden="true">✧</span>
+      </p>
+    </section>
+    <section class="auth-card" aria-labelledby="auth-title">
+      <div class="card-heading">
+        <span class="card-icon" aria-hidden="true">◈</span><span>MI ESPACIO PERSONAL</span>
+      </div>
+      @if (!auth.ready()) {
+        <h1 id="auth-title">Preparando tu espacio…</h1>
+        <p role="status" class="subtitle">Estamos recuperando tu sesión.</p>
+      } @else {
+        <h1 id="auth-title">{{ title() }}</h1>
+        <p class="subtitle">{{ description() }}</p>
+        <form #form="ngForm" (ngSubmit)="submit(form)" novalidate>
+          @if (mode() === 'login' || mode() === 'register') {
+            <div class="tabs" role="group" aria-label="Acceso a la cuenta">
+              <button
+                type="button"
+                [class.active]="mode() === 'login'"
+                [attr.aria-pressed]="mode() === 'login'"
+                [disabled]="auth.busy()"
+                (click)="change('login', form)"
+              >
+                Iniciar sesión</button
+              ><button
+                type="button"
+                [class.active]="mode() === 'register'"
+                [attr.aria-pressed]="mode() === 'register'"
+                [disabled]="auth.busy()"
+                (click)="change('register', form)"
+              >
+                Crear cuenta
+              </button>
+            </div>
+          }
+          @if (!auth.configured) {
+            <p class="notice" role="status">
+              La conexión todavía no está disponible. El acceso se habilitará al completar la
+              configuración.
+            </p>
+          }
+          @if (auth.message()) {
+            <p class="success" role="status">{{ auth.message() }}</p>
+          }
+          @if (auth.error() || validation()) {
+            <p class="error" role="alert" id="auth-error">{{ validation() || auth.error() }}</p>
+          }
+          <fieldset [disabled]="auth.busy()" [attr.aria-busy]="auth.busy()">
+            @if (mode() === 'register') {
+              <div class="field">
+                <label for="auth-name">Tu nombre</label
+                ><input
+                  id="auth-name"
+                  name="name"
+                  #nameField="ngModel"
+                  [(ngModel)]="name"
+                  required
+                  maxlength="120"
+                  autocomplete="name"
+                  placeholder="¿Cómo te llamas?"
+                  [attr.aria-invalid]="nameField.invalid && nameField.touched"
+                  [attr.aria-describedby]="
+                    nameField.invalid && nameField.touched ? 'name-error' : null
+                  "
+                />
+                @if (nameField.invalid && nameField.touched) {
+                  <small id="name-error" class="field-error">Escribe tu nombre.</small>
+                }
+              </div>
+            }
+            @if (mode() !== 'password') {
+              <div class="field">
+                <label for="auth-email">Correo electrónico</label
+                ><input
+                  id="auth-email"
+                  name="email"
+                  type="email"
+                  #emailField="ngModel"
+                  [(ngModel)]="email"
+                  required
+                  email
+                  autocomplete="email"
+                  placeholder="tu@correo.com"
+                  [attr.aria-invalid]="emailField.invalid && emailField.touched"
+                  [attr.aria-describedby]="
+                    emailField.invalid && emailField.touched ? 'email-error' : null
+                  "
+                />
+                @if (emailField.invalid && emailField.touched) {
+                  <small id="email-error" class="field-error"
+                    >Escribe un correo electrónico válido.</small
+                  >
+                }
+              </div>
+            }
+            @if (mode() !== 'reset') {
+              <div class="field">
+                <div class="label-row">
+                  <label for="auth-password">{{
+                    mode() === 'password' ? 'Nueva contraseña' : 'Contraseña'
+                  }}</label>
+                  @if (mode() === 'login') {
+                    <button class="text-button" type="button" (click)="change('reset', form)">
+                      ¿La olvidaste?
+                    </button>
+                  }
+                </div>
+                <div class="password-field">
+                  <input
+                    id="auth-password"
+                    name="password"
+                    #passwordField="ngModel"
+                    [type]="reveal() ? 'text' : 'password'"
+                    [(ngModel)]="password"
+                    required
+                    [minlength]="mode() === 'login' ? 1 : 8"
+                    [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+                    [attr.aria-invalid]="passwordField.invalid && passwordField.touched"
+                    placeholder="Tu contraseña"
+                    [attr.aria-describedby]="mode() === 'login' ? null : 'password-hint'"
+                  /><button
+                    class="reveal-button"
+                    type="button"
+                    [attr.aria-label]="reveal() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                    [attr.aria-pressed]="reveal()"
+                    (click)="reveal.set(!reveal())"
+                  >
+                    {{ reveal() ? 'Ocultar' : 'Ver' }}
+                  </button>
+                </div>
+                @if (mode() !== 'login') {
+                  <small id="password-hint"
+                    >Al menos 8 caracteres; combina letras, números y símbolos.</small
+                  >
+                }
+                @if (passwordField.invalid && passwordField.touched) {
+                  <small class="field-error">{{
+                    mode() === 'login'
+                      ? 'Escribe tu contraseña.'
+                      : 'La contraseña debe tener al menos 8 caracteres.'
+                  }}</small>
+                }
+              </div>
+            }
+            @if (mode() === 'register' || mode() === 'password') {
+              <div class="field">
+                <label for="auth-confirmation">Confirma tu contraseña</label
+                ><input
+                  id="auth-confirmation"
+                  name="confirmation"
+                  [type]="reveal() ? 'text' : 'password'"
+                  [(ngModel)]="confirmation"
+                  required
+                  autocomplete="new-password"
+                  placeholder="Vuelve a escribirla"
+                  [attr.aria-invalid]="confirmation && confirmation !== password ? true : null"
+                />
+                @if (confirmation && confirmation !== password) {
+                  <small class="field-error">Las contraseñas no coinciden.</small>
+                }
+              </div>
+            }
+            <button type="submit" class="primary" [disabled]="!auth.configured || auth.busy()">
+              {{
+                auth.busy()
+                  ? 'Un momento…'
+                  : mode() === 'login'
+                    ? 'Entrar a mi espacio'
+                    : mode() === 'register'
+                      ? 'Crear mi cuenta'
+                      : mode() === 'reset'
+                        ? 'Enviar enlace de recuperación'
+                        : 'Guardar nueva contraseña'
+              }}<span aria-hidden="true">→</span>
+            </button>
+          </fieldset>
+          @if (mode() === 'register') {
+            <p class="form-footnote">Te enviaremos un correo para confirmar tu cuenta.</p>
+          }
+          @if (mode() === 'reset') {
+            <button
+              class="back-link"
+              type="button"
+              [disabled]="auth.busy()"
+              (click)="change('login', form)"
+            >
+              ← Volver a iniciar sesión
+            </button>
+          }
+          @if (mode() === 'password') {
+            <button
+              class="back-link"
+              type="button"
+              [disabled]="auth.busy()"
+              (click)="auth.signOut()"
+            >
+              Cancelar y cerrar sesión
+            </button>
+          }
+        </form>
+        <p class="card-footer"><span aria-hidden="true">✧</span> Planear también es cuidarte.</p>
+      }
+    </section>
+  </div>
+</main>

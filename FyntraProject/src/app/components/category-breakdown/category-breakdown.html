@@ -2,24 +2,25 @@
   <div class="panel-heading">
     <div>
       <h2>Por categoría</h2>
-      <p>¿A dónde irá tu dinero?</p>
+      <p>Distribución del monto previsto.</p>
     </div>
     <span>◫</span>
   </div>
   <div class="donut" [style.background]="total() ? gradient() : '#e9ede3'">
     <div>
-      <small>Total del mes</small
+      <small>Previsto activo</small
       ><strong>{{ total() | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</strong>
     </div>
   </div>
   <div class="category-list">
-    @for (c of categories(); track c; let i = $index) {
+    @for (g of groups(); track g.id) {
       <div>
-        <i [style.background]="['#477967', '#a0b89b', '#d7bd8c', '#a7b8cf', '#cdb9d6'][i]"></i
-        ><span>{{ c }}</span
-        ><strong>{{ categoryTotal(c) | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</strong>
+        <i [style.background]="g.color"></i><span>{{ g.name }}</span
+        ><strong>{{ g.cents / 100 | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</strong>
       </div>
+    } @empty {
+      <p class="caption">Aún no hay gastos activos para mostrar.</p>
     }
   </div>
-  <p class="caption">Un plan claro empieza con pequeños detalles.</p>
+  <p class="caption">Incluye subcategorías. Excluye gastos cancelados.</p>
 </section>

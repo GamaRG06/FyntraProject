@@ -51,3 +51,71 @@ main {
     padding: 28px 20px 20px;
   }
 }
+
+.account-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 15px;
+  font-size: 11px;
+  color: #7e906e;
+  margin-bottom: 22px;
+  overflow-wrap: anywhere;
+}
+.account-bar button,
+.error-banner button,
+.delete-dialog button {
+  border: 1px solid #dce5d2;
+  background: white;
+  color: #42674a;
+  padding: 8px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.error-banner {
+  padding: 14px;
+  background: #fff1ed;
+  color: #984a37;
+  font-size: 12px;
+  border-radius: 7px;
+  line-height: 1.7;
+  margin-bottom: 20px;
+}
+.delete-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #263c2966;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 6;
+}
+.delete-dialog {
+  background: #fff;
+  border-radius: 12px;
+  padding: 28px;
+  width: min(420px, 100%);
+}
+.delete-dialog h2 {
+  font-size: 20px;
+}
+.delete-dialog p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.delete-dialog > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.cancellation-summary {
+  font-size: 11px;
+  color: #819274;
+  line-height: 1.7;
+  margin: 0 0 24px;
+}

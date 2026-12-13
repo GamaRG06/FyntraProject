@@ -1,69 +1,168 @@
-﻿import { TestBed } from '@angular/core/testing';
-import { App } from './app';
+import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { vi } from 'vitest';
 import { By } from '@angular/platform-browser';
+import { App } from './app';
+import { AuthService } from './core/auth.service';
+import { ExpensesService } from './core/expenses.service';
 import { ExpenseForm } from './components/expense-form/expense-form';
-
-describe('App', () => {
+import { Expense } from './models/expense';
+describe('App authenticated flow', () => {
+  let auth: any;
+  let store: any;
   beforeEach(async () => {
+    auth = {
+      configured: true,
+      ready: signal(true),
+      user: signal<any>({ id: 'a', email: 'a@example.com' }),
+      recovering: signal(false),
+      busy: signal(false),
+      error: signal(''),
+      message: signal(''),
+      signOut: vi.fn(),
+    };
+    store = {
+      items: signal<Expense[]>([]),
+      categories: signal([]),
+      accounts: signal([]),
+      loading: signal(false),
+      saving: signal(false),
+      error: signal(''),
+      reset: vi.fn(),
+      load: vi.fn(async () => {}),
+      save: vi.fn(async () => true),
+      resolve: vi.fn(async () => true),
+      reopen: vi.fn(async () => true),
+      remove: vi.fn(async () => true),
+    };
     await TestBed.configureTestingModule({
       imports: [App],
+      providers: [
+        { provide: AuthService, useValue: auth },
+        { provide: ExpensesService, useValue: store },
+      ],
     }).compileComponents();
   });
-
-  it('should create the app', () => {
+  it('requires authentication before showing financial data', async () => {
+    auth.user.set(null);
     const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('app-auth-panel')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-expense-list')).toBeNull();
+    expect(store.reset).toHaveBeenCalled();
   });
-
-  it('should render title', async () => {
+  it('loads the selected month and supports navigation', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Haz espacio para lo que viene.');
+    fixture.componentInstance.month.set('2026-12');
+    await fixture.whenStable();
+    expect(store.load).toHaveBeenCalledWith('2026-12');
+    fixture.nativeElement.querySelectorAll('app-sidebar nav button')[1].click();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('app-category-breakdown')).toBeNull();
+    fixture.nativeElement.querySelector('[aria-label="Mes siguiente"]').click();
+    await fixture.whenStable();
+    expect(store.load).toHaveBeenCalledWith('2027-01');
   });
-
-  it('navigates from the sidebar and changes the selected month', async () => {
+  it('keeps the form and draft open after a failed save', async () => {
+    store.save.mockResolvedValue(false);
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const element = fixture.nativeElement as HTMLElement;
-    element.querySelectorAll<HTMLButtonElement>('app-sidebar nav button')[1].click();
+    fixture.nativeElement.querySelector('app-page-heading button').click();
     await fixture.whenStable();
-    expect(element.querySelector('app-monthly-summary')).toBeNull();
-    expect(element.querySelector('app-expense-list')).toBeTruthy();
-    expect(element.querySelector('app-category-breakdown')).toBeNull();
-    element.querySelector<HTMLButtonElement>('[aria-label="Mes siguiente"]')!.click();
+    const form = fixture.debugElement.query(By.directive(ExpenseForm))
+      .componentInstance as ExpenseForm;
+    form.draft = {
+      title: 'Internet',
+      description: '',
+      amount: 100,
+      dueDate: '2026-12-25',
+      categoryId: null,
+      accountId: null,
+    };
+    form.save();
     await fixture.whenStable();
-    expect(fixture.componentInstance.month()).toBe('2026-11');
-    expect(element.querySelector('.empty')).toBeTruthy();
+    expect(store.save).toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('app-expense-form')).toBeTruthy();
+    expect(form.draft.title).toBe('Internet');
   });
-
-  it('updates the summary when a child marks an expense as paid', async () => {
+  it('closes the form only after a successful persistent write', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const element = fixture.nativeElement as HTMLElement;
-    const previousPaid = fixture.componentInstance.paid();
-    element.querySelector<HTMLButtonElement>('.status:not(.paid)')!.click();
+    fixture.componentInstance.openForm();
     await fixture.whenStable();
-    expect(fixture.componentInstance.paid()).toBe(previousPaid + 1800);
-    expect(element.querySelectorAll('.status.paid')).toHaveLength(2);
-    expect(element.querySelector('app-monthly-summary')!.textContent).toContain('2 gastos completados');
+    await fixture.componentInstance.save({
+      title: 'Internet',
+      description: null,
+      plannedAmountCents: 10000,
+      dueDate: '2026-12-25',
+      categoryId: null,
+      accountId: null,
+    });
+    await fixture.whenStable();
+    expect(fixture.componentInstance.showForm()).toBe(false);
+    expect(store.load).toHaveBeenCalledWith('2026-12');
   });
-
-  it('saves an expense from the form into the list and summary', async () => {
+  it('requires confirmation before deleting a record', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const element = fixture.nativeElement as HTMLElement;
-    element.querySelector<HTMLButtonElement>('app-page-heading button')!.click();
+    const draft = {
+      title: 'Internet',
+      description: null,
+      plannedAmountCents: 10000,
+      dueDate: '2026-12-25',
+      categoryId: null,
+      accountId: null,
+    };
+    const expense = {
+      id: 'a',
+      ...draft,
+      status: 'pending' as const,
+      actualAmountCents: null,
+      paidAt: null,
+      cancelledAt: null,
+      cancellationReason: null,
+    };
+    fixture.componentInstance.deleting.set(expense);
     await fixture.whenStable();
-    const form = fixture.debugElement.query(By.directive(ExpenseForm)).componentInstance as ExpenseForm;
-    expect(form.draft.date).toBe('2026-10-25');
-    form.draft = { name: 'Nuevo gasto', category: 'Hogar', amount: 250, date: '2026-10-26' };
-    element.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(store.remove).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.delete-dialog')).toBeTruthy();
+    await fixture.componentInstance.remove();
     await fixture.whenStable();
-    expect(element.querySelector('app-expense-form')).toBeNull();
-    expect(element.querySelector('app-expense-list')!.textContent).toContain('Nuevo gasto');
-    expect(fixture.componentInstance.monthly()).toHaveLength(7);
-    expect(fixture.componentInstance.total()).toBe(12698);
+    expect(store.remove).toHaveBeenCalledWith('a');
+    expect(fixture.componentInstance.deleting()).toBeNull();
+  });
+  it('separates pending, actual and cancelled amounts in the summary', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    fixture.componentInstance.month.set('2026-12');
+    await fixture.whenStable();
+    const draft = {
+      title: 'Internet',
+      description: null,
+      plannedAmountCents: 10000,
+      dueDate: '2026-12-25',
+      categoryId: null,
+      accountId: null,
+    };
+    const expense = {
+      id: 'a',
+      ...draft,
+      status: 'pending' as const,
+      actualAmountCents: null,
+      paidAt: null,
+      cancelledAt: null,
+      cancellationReason: null,
+    };
+    store.items.set([
+      expense,
+      { ...expense, id: 'b', status: 'completed', actualAmountCents: 9000 },
+      { ...expense, id: 'c', status: 'cancelled' },
+    ]);
+    await fixture.whenStable();
+    expect(fixture.componentInstance.total()).toBe(300);
+    expect(fixture.componentInstance.pendingAmount()).toBe(100);
+    expect(fixture.componentInstance.paid()).toBe(90);
+    expect(fixture.componentInstance.cancelledAmount()).toBe(100);
   });
 });

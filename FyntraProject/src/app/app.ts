@@ -1,5 +1,10 @@
-import { Component, computed, signal } from '@angular/core';
-import { Expense, NewExpense } from './models/expense';
+import { CurrencyPipe } from '@angular/common';
+import { ExpenseResolutionForm } from './components/expense-resolution/expense-resolution';
+import { AuthService } from './core/auth.service';
+import { ExpensesService } from './core/expenses.service';
+import { AuthPanel } from './components/auth-panel/auth-panel';
+import { Component, computed, signal, inject, effect, untracked } from '@angular/core';
+import { Expense, ExpenseResolution, NewExpense } from './models/expense';
 import { Sidebar } from './components/sidebar/sidebar';
 import { Topbar } from './components/topbar/topbar';
 import { PageHeading } from './components/page-heading/page-heading';
@@ -15,6 +20,9 @@ import { ExpenseForm } from './components/expense-form/expense-form';
   selector: 'app-root',
   standalone: true,
   imports: [
+    CurrencyPipe,
+    ExpenseResolutionForm,
+    AuthPanel,
     Sidebar,
     Topbar,
     PageHeading,
@@ -30,77 +38,82 @@ import { ExpenseForm } from './components/expense-form/expense-form';
   styleUrl: './app.css',
 })
 export class App {
-  readonly categories = ['Hogar', 'Servicios', 'Alimentación', 'Transporte', 'Personal'];
   readonly section = signal('Resumen');
   readonly filter = signal('Todos');
-  readonly month = signal('2026-10');
-  readonly showForm = signal(false);
-  readonly expenses = signal<Expense[]>([
-    {
-      id: 1,
-      name: 'Renta del departamento',
-      category: 'Hogar',
-      amount: 8500,
-      date: '2026-10-01',
-      paid: true,
-    },
-    {
-      id: 2,
-      name: 'Supermercado',
-      category: 'Alimentación',
-      amount: 1800,
-      date: '2026-10-26',
-      paid: false,
-    },
-    {
-      id: 3,
-      name: 'Internet en casa',
-      category: 'Servicios',
-      amount: 599,
-      date: '2026-10-27',
-      paid: false,
-    },
-    {
-      id: 4,
-      name: 'Gasolina',
-      category: 'Transporte',
-      amount: 1000,
-      date: '2026-10-28',
-      paid: false,
-    },
-    {
-      id: 5,
-      name: 'Suscripción de música',
-      category: 'Personal',
-      amount: 129,
-      date: '2026-10-29',
-      paid: false,
-    },
-    {
-      id: 6,
-      name: 'Electricidad',
-      category: 'Servicios',
-      amount: 420,
-      date: '2026-10-30',
-      paid: false,
-    },
-  ]);
-  readonly monthly = computed(() => this.expenses().filter((e) => e.date.startsWith(this.month())));
-  readonly total = computed(() => this.monthly().reduce((s, e) => s + e.amount, 0));
-  readonly paid = computed(() =>
-    this.monthly()
-      .filter((e) => e.paid)
-      .reduce((s, e) => s + e.amount, 0),
+  readonly month = signal(
+    new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0'),
   );
-  readonly pending = computed(() => this.monthly().filter((e) => !e.paid));
+  readonly showForm = signal(false);
+  readonly auth = inject(AuthService);
+  readonly store = inject(ExpensesService);
+  readonly expenses = this.store.items;
+  readonly categories = this.store.categories;
+  readonly resolution = signal<{ expense: Expense; action: 'completed' | 'cancelled' } | null>(
+    null,
+  );
+  readonly editing = signal<Expense | null>(null);
+  readonly deleting = signal<Expense | null>(null);
+  private readonly userId = computed(() => this.auth.user()?.id);
+  constructor() {
+    effect(() => {
+      const userId = this.userId();
+      const month = this.month();
+      untracked(() => {
+        this.showForm.set(false);
+        this.editing.set(null);
+        this.deleting.set(null);
+        this.resolution.set(null);
+        if (userId) void this.store.load(month);
+        else this.store.reset();
+      });
+    });
+  }
+  readonly monthly = computed(() =>
+    this.expenses().filter((e) => e.dueDate.startsWith(this.month())),
+  );
+  readonly total = computed(
+    () => this.monthly().reduce((sum, e) => sum + e.plannedAmountCents, 0) / 100,
+  );
+  readonly completed = computed(() => this.monthly().filter((e) => e.status === 'completed'));
+  readonly paid = computed(
+    () => this.completed().reduce((sum, e) => sum + (e.actualAmountCents ?? 0), 0) / 100,
+  );
+  readonly pending = computed(() => this.monthly().filter((e) => e.status === 'pending'));
+  readonly pendingAmount = computed(
+    () => this.pending().reduce((sum, e) => sum + e.plannedAmountCents, 0) / 100,
+  );
+  readonly cancelledAmount = computed(
+    () =>
+      this.monthly()
+        .filter((e) => e.status === 'cancelled')
+        .reduce((sum, e) => sum + e.plannedAmountCents, 0) / 100,
+  );
   readonly monthLabel = computed(() =>
     new Date(this.month() + '-02T12:00:00').toLocaleDateString('es-MX', {
       month: 'long',
       year: 'numeric',
     }),
   );
-  toggle(id: number) {
-    this.expenses.update((items) => items.map((e) => (e.id === id ? { ...e, paid: !e.paid } : e)));
+  async resolveExpense(value: ExpenseResolution) {
+    const selected = this.resolution();
+    if (selected && (await this.store.resolve(selected.expense.id, value))) {
+      this.resolution.set(null);
+      await this.store.load(this.month());
+    }
+  }
+  async reopen(expense: Expense) {
+    if (await this.store.reopen(expense.id)) await this.store.load(this.month());
+  }
+  edit(expense: Expense) {
+    this.editing.set(expense);
+    this.showForm.set(true);
+  }
+  async remove() {
+    const expense = this.deleting();
+    if (expense && (await this.store.remove(expense.id))) {
+      this.deleting.set(null);
+      await this.store.load(this.month());
+    }
   }
   shiftMonth(step: number) {
     const d = new Date(this.month() + '-02T12:00:00');
@@ -108,11 +121,14 @@ export class App {
     this.month.set(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
   }
   openForm() {
+    this.editing.set(null);
     this.showForm.set(true);
   }
-  save(expense: NewExpense) {
-    this.expenses.update((items) => [...items, { ...expense, id: Date.now(), paid: false }]);
-    this.month.set(expense.date.slice(0, 7));
-    this.showForm.set(false);
+  async save(expense: NewExpense) {
+    if (await this.store.save(expense, this.editing()?.id)) {
+      this.showForm.set(false);
+      if (this.month() === expense.dueDate.slice(0, 7)) await this.store.load(this.month());
+      else this.month.set(expense.dueDate.slice(0, 7));
+    }
   }
 }

@@ -1,47 +1,121 @@
-<div class="shell">
-  <app-sidebar
-    [section]="section()"
-    [expenseCount]="monthly().length"
-    (sectionChange)="section.set($event)"
-  />
-  <main>
-    <app-topbar [section]="section()" />
-    <div class="content">
-      <app-page-heading [section]="section()" (newExpense)="openForm()" />
-      <app-month-selector [monthLabel]="monthLabel()" (monthChange)="shiftMonth($event)" />
-      @if (section() === 'Resumen') {
-        <app-monthly-summary
-          [total]="total()"
-          [paid]="paid()"
-          [expenseCount]="monthly().length"
-          [pendingCount]="pending().length"
-        />
-      }
-      <div class="grid" [class.wide]="section() !== 'Resumen'">
-        @if (section() !== 'Categorías') {
-          <app-expense-list
-            [expenses]="monthly()"
-            [monthLabel]="monthLabel()"
-            [filter]="filter()"
-            (filterChange)="filter.set($event)"
-            (toggleExpense)="toggle($event)"
-            (newExpense)="openForm()"
+@if (!auth.configured || !auth.ready() || !auth.user() || auth.recovering()) {
+  <app-auth-panel />
+} @else {
+  <div class="shell">
+    <app-sidebar
+      [section]="section()"
+      [expenseCount]="monthly().length"
+      (sectionChange)="section.set($event)"
+    />
+    <main>
+      <app-topbar [section]="section()" />
+      <div class="content">
+        <div class="account-bar">
+          <span>{{ auth.user()?.email }}</span
+          ><button [disabled]="auth.busy() || store.saving()" (click)="auth.signOut()">
+            Cerrar sesión
+          </button>
+        </div>
+        @if (auth.error()) {
+          <p role="alert" class="error-banner">{{ auth.error() }}</p>
+        }
+        @if (store.error()) {
+          <div role="alert" class="error-banner">
+            {{ store.error() }}
+            <button [disabled]="store.loading() || store.saving()" (click)="store.load(month())">
+              Volver a cargar gastos
+            </button>
+          </div>
+        }
+        <app-page-heading [section]="section()" (newExpense)="openForm()" />
+        <app-month-selector [monthLabel]="monthLabel()" (monthChange)="shiftMonth($event)" />
+        @if (section() === 'Resumen') {
+          <app-monthly-summary
+            [total]="total()"
+            [paid]="paid()"
+            [expenseCount]="monthly().length"
+            [pendingCount]="pending().length"
+            [pendingAmount]="pendingAmount()"
+            [completedCount]="completed().length"
           />
         }
-        @if (section() !== 'Mis gastos') {
-          <app-category-breakdown [categories]="categories" [expenses]="monthly()" />
+        <p class="cancellation-summary">
+          Ahorro por cancelaciones:
+          <strong>{{ cancelledAmount() | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</strong
+          >. Gastos previstos que no se realizaron.
+        </p>
+        @if (store.loading()) {
+          <p role="status">Cargando tus gastos…</p>
         }
+        <div
+          class="grid"
+          [attr.inert]="store.loading() || store.saving() ? '' : null"
+          [class.wide]="section() !== 'Resumen'"
+        >
+          @if (section() !== 'Categorías') {
+            <app-expense-list
+              [expenses]="monthly()"
+              [monthLabel]="monthLabel()"
+              [filter]="filter()"
+              (filterChange)="filter.set($event)"
+              [categories]="categories()"
+              [accounts]="store.accounts()"
+              (completeExpense)="resolution.set({ expense: $event, action: 'completed' })"
+              (cancelExpense)="resolution.set({ expense: $event, action: 'cancelled' })"
+              (reopenExpense)="reopen($event)"
+              [busy]="store.loading() || store.saving()"
+              (editExpense)="edit($event)"
+              (deleteExpense)="deleting.set($event)"
+              (newExpense)="openForm()"
+            />
+          }
+          @if (section() !== 'Mis gastos') {
+            <app-category-breakdown [categories]="categories()" [expenses]="monthly()" />
+          }
+        </div>
+        <app-planning-note />
+        <app-footer />
       </div>
-      <app-planning-note />
-      <app-footer />
+    </main>
+  </div>
+  @if (showForm()) {
+    <app-expense-form
+      [categories]="categories()"
+      [month]="month()"
+      [accounts]="store.accounts()"
+      [expense]="editing()"
+      [busy]="store.saving()"
+      [error]="store.error()"
+      (close)="!store.saving() && showForm.set(false)"
+      (saveExpense)="save($event)"
+    />
+  }
+
+  @if (deleting(); as expense) {
+    <div class="delete-backdrop">
+      <section class="delete-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+        <h2 id="delete-title">¿Eliminar este gasto?</h2>
+        <p>{{ expense.title }} se eliminará de tu cuenta.</p>
+        @if (store.error()) {
+          <p role="alert">{{ store.error() }}</p>
+        }
+        <div>
+          <button [disabled]="store.saving()" (click)="deleting.set(null)">Cancelar</button
+          ><button [disabled]="store.saving()" (click)="remove()">
+            {{ store.saving() ? 'Eliminando…' : 'Eliminar gasto' }}
+          </button>
+        </div>
+      </section>
     </div>
-  </main>
-</div>
-@if (showForm()) {
-  <app-expense-form
-    [categories]="categories"
-    [month]="month()"
-    (close)="showForm.set(false)"
-    (saveExpense)="save($event)"
-  />
+  }
+  @if (resolution(); as selection) {
+    <app-expense-resolution
+      [expense]="selection.expense"
+      [action]="selection.action"
+      [busy]="store.saving()"
+      [error]="store.error()"
+      (close)="!store.saving() && resolution.set(null)"
+      (confirm)="resolveExpense($event)"
+    />
+  }
 }

@@ -6,12 +6,12 @@
   </article>
   <article>
     <div>Por pagar <span class="amber">◷</span></div>
-    <h2>{{ total() - paid() | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</h2>
+    <h2>{{ pendingAmount() | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</h2>
     <p>● &nbsp; {{ pendingCount() }} gastos pendientes</p>
   </article>
   <article>
-    <div>Ya pagado <span class="green">✓</span></div>
+    <div>Pagado (monto real) <span class="green">✓</span></div>
     <h2>{{ paid() | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</h2>
-    <p>● &nbsp; {{ expenseCount() - pendingCount() }} gastos completados</p>
+    <p>● &nbsp; {{ completedCount() }} gastos completados</p>
   </article>
 </section>

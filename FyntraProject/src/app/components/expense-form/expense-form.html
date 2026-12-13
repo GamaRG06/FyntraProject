@@ -1,49 +1,79 @@
-<div class="backdrop" (click)="close.emit()">
+<div class="backdrop" (click)="!busy() && close.emit()">
   <section
     class="modal"
     role="dialog"
     aria-modal="true"
     aria-labelledby="form-title"
     (click)="$event.stopPropagation()"
-    (keydown.escape)="close.emit()"
+    (keydown.escape)="!busy() && close.emit()"
   >
     <div class="modal-heading">
-      <h2 id="form-title">Un nuevo gasto en tu plan</h2>
-      <button aria-label="Cerrar" (click)="close.emit()">×</button>
+      <h2 id="form-title">{{ expense() ? 'Editar gasto' : 'Un nuevo gasto en tu plan' }}</h2>
+      <button aria-label="Cerrar" [disabled]="busy()" (click)="close.emit()">×</button>
     </div>
-    <p>Reserva un lugar para lo que viene.</p>
-    <form (ngSubmit)="save()">
-      <label
-        >Nombre del gasto<input
-          name="name"
-          [(ngModel)]="draft.name"
-          placeholder="Ej. Internet en casa"
-          required
-          maxlength="80"
-      /></label>
-      <div class="form-columns">
+    <p>Define lo previsto. El monto real se indica al completar el pago.</p>
+    <form #form="ngForm" (ngSubmit)="form.valid && save()">
+      <fieldset [disabled]="busy()">
         <label
-          >Monto (MXN)<input
-            name="amount"
-            type="number"
-            [(ngModel)]="draft.amount"
-            min="0.01"
-            step="0.01"
+          >Título<input
+            name="title"
+            [(ngModel)]="draft.title"
             required
-            placeholder="0.00" /></label
-        ><label
-          >Fecha prevista<input name="date" type="date" [(ngModel)]="draft.date" required
+            maxlength="80"
+            placeholder="Ej. Internet en casa"
         /></label>
-      </div>
-      <label
-        >Categoría<select name="category" [(ngModel)]="draft.category">
-          @for (c of categories(); track c) {
-            <option>{{ c }}</option>
-          }
-        </select></label
-      >
-      <p class="form-note">Plantilla de ejemplo: los cambios duran hasta recargar la página.</p>
-      <button class="primary" type="submit">Agregar a mi plan</button>
+        <label
+          >Descripción (opcional)<textarea
+            name="description"
+            [(ngModel)]="draft.description"
+            maxlength="5000"
+            rows="3"
+          ></textarea>
+        </label>
+        <div class="form-columns">
+          <label
+            >Monto previsto (MXN)<input
+              name="amount"
+              type="number"
+              [(ngModel)]="draft.amount"
+              required
+              min="0.01"
+              max="999999999.99"
+              step="0.01"
+              placeholder="0.00" /></label
+          ><label
+            >Fecha prevista<input name="dueDate" type="date" [(ngModel)]="draft.dueDate" required
+          /></label>
+        </div>
+        <label
+          >Cuenta<select name="account" [(ngModel)]="draft.accountId">
+            <option [ngValue]="null">Sin cuenta</option>
+            @for (a of availableAccounts(); track a.id) {
+              <option [ngValue]="a.id">{{ a.title }}{{ a.archived ? ' (archivada)' : '' }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Categoría<select name="category" [(ngModel)]="draft.categoryId">
+            <option [ngValue]="null">Sin categoría</option>
+            @for (c of availableCategories(); track c.id) {
+              <option [ngValue]="c.id">{{ categoryLabel(c) }}</option>
+            }
+          </select></label
+        >
+        @if (!accounts().length || !categories().length) {
+          <p class="form-note">
+            Puedes guardar el gasto sin cuenta o sin categoría. Aquí aparecerán las que tengas
+            registradas.
+          </p>
+        }
+        @if (validation || error()) {
+          <p role="alert" class="form-error">{{ validation || error() }}</p>
+        }
+        <button class="primary" type="submit" [disabled]="form.invalid || busy()">
+          {{ busy() ? 'Guardando…' : expense() ? 'Guardar cambios' : 'Agregar a mi plan' }}
+        </button>
+      </fieldset>
     </form>
   </section>
 </div>
