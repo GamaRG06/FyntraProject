@@ -255,7 +255,7 @@ input[aria-invalid='true'] {
   background: #42674a;
   color: white;
   border: 1px solid #395d40;
-  border-radius: 6px;
+  border-radius: 12px;
   padding: 13px 15px;
   font-size: 11px;
   margin-top: 4px;
@@ -334,7 +334,7 @@ small {
   font-size: 15px;
 }
 .back-link {
-  display: block;
+  display: flex;
   margin: 20px auto 0;
   border: 0;
   background: none;

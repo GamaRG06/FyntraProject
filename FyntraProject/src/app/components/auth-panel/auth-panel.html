@@ -1,49 +1,42 @@
 <main class="auth-shell">
   <div class="auth-layout">
     <section class="intro" aria-label="Bienvenido a Fyntra">
-      <a href="./" class="brand"
-        ><span class="brand-mark" aria-hidden="true">f</span>fyntra<span class="brand-dot"
-          >.</span
-        ></a
-      >
-      <div class="intro-copy">
+      <a href="./" class="brand"><span class="brand-mark" aria-hidden="true">f</span>fyntra<span class="brand-dot">.</span></a>
+      <div class="intro-copy pb-28">
         <p class="eyebrow">TU DINERO, CON INTENCIÓN</p>
-        <h2>Un poco de orden.<br />Más tranquilidad.</h2>
+        <h2>Tus próximos gastos.<br />Todo bajo control.</h2>
         <p>
-          Haz espacio para lo que viene. Organiza tus gastos y acompaña tus planes, un paso a la
-          vez.
+          Un espacio para lo que viene. Anticipa tus gastos y organiza tus planes.
         </p>
         <div class="intro-points">
           <div>
-            <span aria-hidden="true">▦</span>
+            <span aria-hidden="true">
+              <svg lucideCalendar size="16"></svg>
+            </span>
             <p>
-              <strong>Anticipa tus próximos gastos</strong
-              ><small>Una vista clara de lo que tienes en mente.</small>
+              <strong>Planifica tus próximos gastos</strong>
+              <small>Una vista clara de lo que tienes en mente.</small>
             </p>
           </div>
           <div>
-            <span aria-hidden="true">✓</span>
+            <span aria-hidden="true">
+              <svg lucideCircleCheck size="16"></svg>
+            </span>
             <p>
-              <strong>Cada pago, en su lugar</strong
-              ><small>Distingue lo previsto de lo que ya realizaste.</small>
+              <strong>Cada pago, en su lugar</strong>
+              <small>Distingue lo previsto de lo que ya realizaste.</small>
             </p>
           </div>
         </div>
       </div>
-      <p class="intro-footer">
-        Menos incertidumbre, más control. <span aria-hidden="true">✧</span>
-      </p>
     </section>
     <section class="auth-card" aria-labelledby="auth-title">
-      <div class="card-heading">
-        <span class="card-icon" aria-hidden="true">◈</span><span>MI ESPACIO PERSONAL</span>
-      </div>
       @if (!auth.ready()) {
         <h1 id="auth-title">Preparando tu espacio…</h1>
         <p role="status" class="subtitle">Estamos recuperando tu sesión.</p>
       } @else {
-        <h1 id="auth-title">{{ title() }}</h1>
-        <p class="subtitle">{{ description() }}</p>
+        <h1 id="auth-title" class="-translate-y-4">{{ title() }}</h1>
+        <p class="subtitle -translate-y-3">{{ description() }}</p>
         <form #form="ngForm" (ngSubmit)="submit(form)" novalidate>
           @if (mode() === 'login' || mode() === 'register') {
             <div class="tabs" role="group" aria-label="Acceso a la cuenta">
@@ -54,8 +47,9 @@
                 [disabled]="auth.busy()"
                 (click)="change('login', form)"
               >
-                Iniciar sesión</button
-              ><button
+                Iniciar sesión
+              </button>
+              <button
                 type="button"
                 [class.active]="mode() === 'register'"
                 [attr.aria-pressed]="mode() === 'register'"
@@ -66,12 +60,6 @@
               </button>
             </div>
           }
-          @if (!auth.configured) {
-            <p class="notice" role="status">
-              La conexión todavía no está disponible. El acceso se habilitará al completar la
-              configuración.
-            </p>
-          }
           @if (auth.message()) {
             <p class="success" role="status">{{ auth.message() }}</p>
           }
@@ -81,8 +69,8 @@
           <fieldset [disabled]="auth.busy()" [attr.aria-busy]="auth.busy()">
             @if (mode() === 'register') {
               <div class="field">
-                <label for="auth-name">Tu nombre</label
-                ><input
+                <label for="auth-name">Nombre</label>
+                <input
                   id="auth-name"
                   name="name"
                   #nameField="ngModel"
@@ -90,7 +78,7 @@
                   required
                   maxlength="120"
                   autocomplete="name"
-                  placeholder="¿Cómo te llamas?"
+                  placeholder="Ej. José Díaz"
                   [attr.aria-invalid]="nameField.invalid && nameField.touched"
                   [attr.aria-describedby]="
                     nameField.invalid && nameField.touched ? 'name-error' : null
@@ -103,8 +91,8 @@
             }
             @if (mode() !== 'password') {
               <div class="field">
-                <label for="auth-email">Correo electrónico</label
-                ><input
+                <label for="auth-email">Correo electrónico</label>
+                <input
                   id="auth-email"
                   name="email"
                   type="email"
@@ -113,16 +101,14 @@
                   required
                   email
                   autocomplete="email"
-                  placeholder="tu@correo.com"
+                  placeholder="Ej. correo@example.com"
                   [attr.aria-invalid]="emailField.invalid && emailField.touched"
-                  [attr.aria-describedby]="
-                    emailField.invalid && emailField.touched ? 'email-error' : null
-                  "
+                  [attr.aria-describedby]="emailField.invalid && emailField.touched ? 'email-error' : null"
                 />
                 @if (emailField.invalid && emailField.touched) {
                   <small id="email-error" class="field-error"
-                    >Escribe un correo electrónico válido.</small
-                  >
+                    >Escribe un correo electrónico válido.
+                  </small>
                 }
               </div>
             }
@@ -149,7 +135,7 @@
                     [minlength]="mode() === 'login' ? 1 : 8"
                     [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
                     [attr.aria-invalid]="passwordField.invalid && passwordField.touched"
-                    placeholder="Tu contraseña"
+                    placeholder="Ingresa tu contraseña"
                     [attr.aria-describedby]="mode() === 'login' ? null : 'password-hint'"
                   /><button
                     class="reveal-button"
@@ -158,12 +144,17 @@
                     [attr.aria-pressed]="reveal()"
                     (click)="reveal.set(!reveal())"
                   >
-                    {{ reveal() ? 'Ocultar' : 'Ver' }}
+                    <!-- {{ reveal() ? 'Ocultar' : 'Ver' }} -->
+                    @if (!reveal()) {
+                      <svg lucideEye size="16"></svg>
+                    }@else {
+                      <svg lucideEyeOff size="16"></svg>
+                    }
                   </button>
                 </div>
                 @if (mode() !== 'login') {
                   <small id="password-hint"
-                    >Al menos 8 caracteres; combina letras, números y símbolos.</small
+                    >Al menos 8 caracteres; combina letras, números y símbolos para mayor seguridad.</small
                   >
                 }
                 @if (passwordField.invalid && passwordField.touched) {
@@ -177,7 +168,7 @@
             }
             @if (mode() === 'register' || mode() === 'password') {
               <div class="field">
-                <label for="auth-confirmation">Confirma tu contraseña</label
+                <label for="auth-confirmation">Confirmar contraseña</label
                 ><input
                   id="auth-confirmation"
                   name="confirmation"
@@ -185,7 +176,7 @@
                   [(ngModel)]="confirmation"
                   required
                   autocomplete="new-password"
-                  placeholder="Vuelve a escribirla"
+                  placeholder="Ingresa nuevamente tu contraseña"
                   [attr.aria-invalid]="confirmation && confirmation !== password ? true : null"
                 />
                 @if (confirmation && confirmation !== password) {
@@ -193,7 +184,7 @@
                 }
               </div>
             }
-            <button type="submit" class="primary" [disabled]="!auth.configured || auth.busy()">
+            <button type="submit" class="primary w-50 justify-self-center" [disabled]="!auth.configured || auth.busy()">
               {{
                 auth.busy()
                   ? 'Un momento…'
@@ -204,7 +195,9 @@
                       : mode() === 'reset'
                         ? 'Enviar enlace de recuperación'
                         : 'Guardar nueva contraseña'
-              }}<span aria-hidden="true">→</span>
+              }}<span aria-hidden="true">
+                <svg lucideChevronsRight size="16"></svg>
+              </span>
             </button>
           </fieldset>
           @if (mode() === 'register') {
@@ -212,12 +205,12 @@
           }
           @if (mode() === 'reset') {
             <button
-              class="back-link"
+              class="back-link inline-flex items-center gap-1"
               type="button"
               [disabled]="auth.busy()"
               (click)="change('login', form)"
             >
-              ← Volver a iniciar sesión
+              <svg lucideChevronsLeft size="16"></svg> Volver a iniciar sesión
             </button>
           }
           @if (mode() === 'password') {
